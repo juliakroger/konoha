@@ -120,14 +120,16 @@ Then make the checkout runnable, or every gate a lens runs is a false red:
 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WD"
 ```
 
-The script copies `apps/terminal/.env` and `apps/terminal/tradingview` from the main checkout and
-installs `node_modules` in the worktree. It runs no lifecycle script, so the PR's install scripts do
+The script copies the env files (the root `env.*` files, or `apps/terminal/.env` on a branch from
+before terminal#1546) and `apps/terminal/tradingview` from the main checkout and installs
+`node_modules` in the worktree. It runs no lifecycle script, so the PR's install scripts do
 not run. Never symlink `node_modules`: the link resolves `@tplus/*` to the main checkout's
 `packages/`, not to the code under review. A `warning:` line about a pin means the specs run on a
 chart library that the PR does not pin: tell the user before you trust a chart spec.
 
 Do NOT ask which backend this targets. A review runs the suite; it does not point at a backend.
-The script keeps the copied `APP_ENV` — that is `/mission`'s question, not this one.
+The script keeps the copied env files as they are — the backend is `/mission`'s question, not this
+one.
 
 The script prints the `node:` path of the `.nvmrc` Node. Give that path to every lens: the default
 Node 26 fails 22 storage specs that have no real defect.

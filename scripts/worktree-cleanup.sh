@@ -128,6 +128,7 @@ check_worktree() {
       node_modules|.next|.turbo|dist|build|out|coverage|.vercel|.cache|test-results|playwright-report) continue ;;
       .DS_Store|.eslintcache|next-env.d.ts|plan.md|deviations.md) continue ;;
       *.tsbuildinfo|*.log|.env|.env.*) continue ;;
+      env.local|env.dev|env.staging|env.preprod|env.prod) continue ;;
     esac
     [ -e "$MAIN/$trimmed" ] && continue
     unknown="${unknown}${path}"$'\n'

@@ -454,4 +454,10 @@ The themed skills evolve logic you already have; your current skills stay untouc
   cuts as proposals at the one gate), so `/mission` has two planned prompts; Sakura `verify` runs
   `format:check`; a reviewer's same-shape version that adds code is a "needs your yes" item in
   `/debrief`; Shikamaru plans with tMachine, not XState.
+- **Phase 3.19 (0.19.0)** — the root env layout of terminal#1546: `worktree-setup.sh` copies the
+  main checkout's root `env.local`, `env.dev`, `env.staging`, `env.preprod` and `env.prod`, and
+  `--app-env <staging|preprod|production>` makes the worktree's `env.local` a copy of
+  `env.<profile>`, because the service URLs now live in the file and not in `APP_ENV`. A branch
+  from before #1546 keeps `apps/<app>/.env`, taken from the main checkout's root `env.local` when
+  the old file is gone. `worktree-cleanup.sh` treats the root env files as copies.
 - **Phase 4 (optional)** — profiles.json, local resume.

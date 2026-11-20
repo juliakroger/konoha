@@ -2,10 +2,14 @@
 # worktree-setup.sh — make a worktree of the terminal repo runnable. Safe to run again.
 #
 # A worktree inherits no untracked file, and its submodules stay empty. The script:
-#   - copies each env file from the main checkout. A tracked .env.example marks the folder that
-#     reads its .env: apps/<app>/, never the worktree root. `next dev` reads the file from its app
-#     folder. A root .env does nothing: APP_ENV falls back to development, and FIREBASE_* and
-#     REOWN_PROJECT_ID stay missing. An env file that the worktree already has stays as it is.
+#   - copies the env files from the main checkout. An env file that the worktree already has stays
+#     as it is. Two layouts:
+#       root (a tracked env.example, terminal#1546 on): scripts/with-env.mjs loads one root file,
+#         env.local for `bun run dev`. Service URLs live in that file, so APP_ENV alone does not
+#         pick a backend. The script copies env.local, env.dev, env.staging, env.preprod, env.prod.
+#       per-app (an older branch): a tracked apps/<app>/.env.example marks the folder whose .env
+#         `next dev` reads. When the main checkout has no apps/<app>/.env any more, the script
+#         copies the main checkout's root env.local there instead.
 #   - copies each submodule from the main checkout, minus .git, so git sees nothing to commit.
 #     `git submodule update` uses SSH, which pops the YubiKey dialog.
 #   - installs node_modules in the worktree. A symlink to the main checkout resolves @tplus/* to
@@ -14,15 +18,19 @@
 #
 # Usage:
 #   worktree-setup.sh <worktree> [--app-env <development|staging|preprod|production>]
-#       --app-env writes APP_ENV to apps/terminal/.env. Without it the copied value stays.
+#       root layout: the worktree's env.local becomes a copy of the main checkout's env.<profile>
+#         (staging -> env.staging, preprod -> env.preprod, production -> env.prod), APP_ENV set.
+#       per-app layout: writes APP_ENV to apps/terminal/.env.
+#       Without it the copied files stay as they are.
 #
-# Exit codes: 0 ok; 1 usage; 2 no apps/terminal/.env to write APP_ENV to, or the write failed;
+# Exit codes: 0 ok; 1 usage; 2 no env file to take the profile from, or the write failed;
 #   3 the install failed; 4 the setup changed `git status`, so it can reach a commit or a review.
 set -euo pipefail
 
-APP_ENV_FILE="apps/terminal/.env"
+LEGACY_APP_ENV_FILE="apps/terminal/.env"
+ROOT_ENV_FILES="env.local env.dev env.staging env.preprod env.prod"
 
-usage() { sed -n '2,20p' "$0" >&2; exit 1; }
+usage() { sed -n '2,27p' "$0" >&2; exit 1; }
 die() { code="$1"; shift; echo "worktree-setup: $*" >&2; exit "$code"; }
 warn() { echo "worktree-setup: warning: $*" >&2; }
 
@@ -46,25 +54,60 @@ WT="$(git -C "$TARGET" rev-parse --show-toplevel)" || die 1 "not a git worktree:
 MAIN="$(git -C "$WT" worktree list --porcelain | sed -n '1s/^worktree //p')"
 [ "$WT" != "$MAIN" ] || die 1 "$WT is the main checkout, not a worktree"
 
-if [ -n "$APP_ENV_VALUE" ] && [ ! -f "$WT/$APP_ENV_FILE" ] && [ ! -f "$MAIN/$APP_ENV_FILE" ]; then
-  die 2 "the main checkout has no $APP_ENV_FILE to copy"
+ROOT_LAYOUT=0
+git -C "$WT" ls-files --error-unmatch env.example >/dev/null 2>&1 && ROOT_LAYOUT=1
+
+PROFILE_FILE=""
+if [ -n "$APP_ENV_VALUE" ] && [ "$ROOT_LAYOUT" -eq 1 ]; then
+  case "$APP_ENV_VALUE" in
+    staging) PROFILE_FILE="env.staging" ;;
+    preprod) PROFILE_FILE="env.preprod" ;;
+    production) PROFILE_FILE="env.prod" ;;
+    development) die 1 "the root env layout has no development profile; pick staging or preprod" ;;
+  esac
+  [ -f "$MAIN/$PROFILE_FILE" ] || die 2 "the main checkout has no $PROFILE_FILE to copy"
+fi
+if [ -n "$APP_ENV_VALUE" ] && [ "$ROOT_LAYOUT" -eq 0 ] && [ ! -f "$WT/$LEGACY_APP_ENV_FILE" ] \
+  && [ ! -f "$MAIN/$LEGACY_APP_ENV_FILE" ] && [ ! -f "$MAIN/env.local" ]; then
+  die 2 "the main checkout has neither $LEGACY_APP_ENV_FILE nor env.local to copy"
 fi
 
 STATUS_BEFORE="$(git -C "$WT" status --porcelain)"
 
-git -C "$WT" ls-files '*.env.example' | while IFS= read -r example; do
-  dir="$(dirname "$example")"
-  if [ -e "$WT/$dir/.env" ]; then
-    echo "env: $dir/.env kept"
-  elif [ -f "$MAIN/$dir/.env" ]; then
-    cp -p "$MAIN/$dir/.env" "$WT/$dir/.env"
-    echo "env: $dir/.env copied"
-  else
-    echo "env: $dir/.env not in the main checkout"
-  fi
-done
+if [ "$ROOT_LAYOUT" -eq 1 ]; then
+  for name in $ROOT_ENV_FILES; do
+    if [ -e "$WT/$name" ]; then
+      echo "env: $name kept"
+    elif [ -f "$MAIN/$name" ]; then
+      cp -p "$MAIN/$name" "$WT/$name"
+      echo "env: $name copied"
+    fi
+  done
+else
+  git -C "$WT" ls-files '*.env.example' | while IFS= read -r example; do
+    dir="$(dirname "$example")"
+    if [ -e "$WT/$dir/.env" ]; then
+      echo "env: $dir/.env kept"
+    elif [ -f "$MAIN/$dir/.env" ]; then
+      cp -p "$MAIN/$dir/.env" "$WT/$dir/.env"
+      echo "env: $dir/.env copied"
+    elif [ -f "$MAIN/env.local" ]; then
+      cp -p "$MAIN/env.local" "$WT/$dir/.env"
+      echo "env: $dir/.env copied from the main checkout's env.local"
+    else
+      echo "env: $dir/.env not in the main checkout"
+    fi
+  done
+fi
 
 if [ -n "$APP_ENV_VALUE" ]; then
+  if [ "$ROOT_LAYOUT" -eq 1 ]; then
+    APP_ENV_FILE="env.local"
+    cp -p "$MAIN/$PROFILE_FILE" "$WT/$APP_ENV_FILE"
+    echo "env: env.local is a copy of the main checkout's $PROFILE_FILE"
+  else
+    APP_ENV_FILE="$LEGACY_APP_ENV_FILE"
+  fi
   env_file="$WT/$APP_ENV_FILE"
   [ -f "$env_file" ] || die 2 "$APP_ENV_FILE was not copied"
   if grep -q '^APP_ENV=' "$env_file"; then

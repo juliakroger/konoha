@@ -143,24 +143,26 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
    git -C "$MAIN_WT" worktree add -b <branch> "$WT_PATH" origin/development
    ```
 
-   **Env — always ask.** A worktree does not inherit `apps/terminal/.env`. Without it `APP_ENV`
-   falls back to `development`, the dev proxy points at localhost, every backend call gives a 502,
-   and the Firebase and Reown keys are missing. A `.env` at the worktree root does not help:
-   `next dev` reads the file from `apps/terminal/`. Ask the user which stack the worktree targets —
-   `AskUserQuestion`, header `APP_ENV`, options `staging` and `preprod`. Ask this on every mission.
-   Do not assume, and do not keep the copied value silently. Then set up the worktree:
+   **Env — always ask.** A worktree inherits no untracked file, so it has no env file. Since
+   terminal#1546 `bun run dev` loads the root `env.local` through `scripts/with-env.mjs`, and that
+   file carries the service URLs as well as `APP_ENV`, Firebase and Reown. Without it `/oms` and
+   `/mds` return 500 and the WebSocket URLs are empty. Ask the user which stack the worktree
+   targets — `AskUserQuestion`, header `APP_ENV`, options `staging` and `preprod`. Ask this on every
+   mission. Do not assume, and do not keep the copied value silently. Then set up the worktree:
 
    ```bash
    # <answer> = staging | preprod
    "${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH" --app-env <answer>
    ```
 
-   The script copies each env file to its own app folder, writes her answer to `APP_ENV`, keeps the
-   rest of the file as copied, copies the TradingView submodule to `apps/terminal/tradingview`, and
-   installs `node_modules`. Exit 2 means the main checkout has no `apps/terminal/.env`: stop and ask
-   the user. Do not run the mission on a worktree with no env file. Read every `warning:` line and
-   report it to her. Skip the question and `--app-env` only when the target repo has no
-   `apps/terminal/`.
+   The script copies the main checkout's root `env.*` files and makes the worktree's `env.local` a
+   copy of `env.<answer>`, so `bun run dev` hits the stack she picked: URLs and `APP_ENV` together.
+   On a branch from before terminal#1546 it writes `apps/terminal/.env` with her `APP_ENV` instead.
+   It also copies the TradingView submodule to `apps/terminal/tradingview` and installs
+   `node_modules`. Exit 2 means the main checkout has no `env.<answer>` (or, on an older branch, no
+   env file at all): stop and ask the user. Do not run the mission on a worktree with no env file.
+   Read every `warning:` line and report it to her. Skip the question and `--app-env` only when the
+   target repo has no `apps/terminal/`.
 1. **Capture.**
    - GitHub: dispatch `konoha:itachi` with the issue URL + workdir → dossier.
    - Linear: fetch the ticket yourself first (hard rule 13), then dispatch `konoha:itachi` with
