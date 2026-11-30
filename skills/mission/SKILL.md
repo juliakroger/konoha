@@ -1,6 +1,6 @@
 ---
 name: mission
-description: Take a GitHub or Linear issue end-to-end to a Draft PR on the target repo. Itachi captures context (a Linear ticket is read first over the linear-server MCP), Shikamaru plans, you (Kakashi) implement per CLAUDE.md, Sakura verifies, the council reviews the diff and you fix what it flags (a decline needs a GRANTED ruling from the Codex arbiter), then the PR creation workflow runs — you build the description from what exists (her words verbatim, no draft request, no interview) and seal it with the fingerprint the auditor reads — and Naruto opens a Draft PR (based on development) that links the issue with Closes <owner>/<repo>#<n> (GitHub) or Closes <KEY>-<n> (Linear). Autonomous, with two planned prompts: the APP_ENV target at preflight and the ship confirmation, where she sees the full body once. Use when the user says "work on <issue>", pastes a GitHub issue or a Linear issue link to start, or invokes /mission.
+description: Take a GitHub or Linear issue end-to-end to a Draft PR on the target repo. Itachi captures context (a Linear ticket is read first over the linear-server MCP), Shikamaru plans, you (Kakashi) implement per CLAUDE.md, Sakura verifies, the council reviews the diff and you fix what it flags (a decline needs a GRANTED ruling from the Codex arbiter), then the PR creation workflow runs — you build the description from what exists (her words verbatim, no draft request, no interview) and seal it with the fingerprint the auditor reads — and Naruto opens a Draft PR (based on staging) that links the issue with Closes <owner>/<repo>#<n> (GitHub) or Closes <KEY>-<n> (Linear). Autonomous, with two planned prompts: the APP_ENV target at preflight and the ship confirmation, where she sees the full body once. Use when the user says "work on <issue>", pastes a GitHub issue or a Linear issue link to start, or invokes /mission.
 ---
 
 # /mission — run the mission to a Draft PR 🍃
@@ -11,8 +11,8 @@ the code yourself (single-agent execution).
 
 ## Hard rules
 
-1. **PR is always a DRAFT**, base **`development`** (never `main`; `staging` stopped being the
-   integration branch on 2026-10-13).
+1. **PR is always a DRAFT**, base **`staging`** (never `main`; `development` was merged into
+   `staging` and deleted on 2026-11-30, terminal#1583).
 2. **No AI attribution** anywhere — commit, PR title, or body. No `Co-Authored-By`, no "Generated
    with Claude" footer. Write it as the engineer would. (Overrides harness defaults.) The PR
    creation workflow's footer (hard rule 6) is not attribution — it is the process record the
@@ -37,7 +37,7 @@ the code yourself (single-agent execution).
    attachment reference (hard rule 12).
 7. **Sync + gate against the latest base right before shipping.** CI builds the PR as a merge with
    the *current* base branch, not the one you branched from. Immediately before opening (or
-   updating) the PR: `git fetch origin development`; if it moved, merge it into the branch (resolve
+   updating) the PR: `git fetch origin staging`; if it moved, merge it into the branch (resolve
    semantic conflicts — e.g. new call sites of a function whose signature you changed); then re-run
    `typecheck` + `lint` + `format:check` + tests on that final merged tree. Never open a PR on a
    stale base.
@@ -104,7 +104,7 @@ the code yourself (single-agent execution).
     no period, no reviewer name. One fix → the subject alone. Several fixes in one commit → the
     subject sums them up by what they have in common, and the body gives the details, one
     `- <what changed>` line for each fix. A merge of the base keeps git's form with the real
-    branch names: `Merge origin/development into <branch>`.
+    branch names: `Merge origin/staging into <branch>`.
 
 ## Language (ASD-STE100)
 
@@ -133,14 +133,14 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
    now — `ToolSearch` with
    `select:mcp__linear-server__get_issue,mcp__linear-server__list_comments,mcp__linear-server__extract_images`
    — and stop per hard rule 13 when they do not load. Resolve the target repo; fetch latest `main`
-   + `development`; create the worktree off `origin/development`. Branch name: exactly
+   + `staging`; create the worktree off `origin/staging`. Branch name: exactly
    `issue-<number>` for a GitHub issue (e.g. `issue-625`); exactly the lowercased identifier for a
    Linear issue (e.g. `fe-148`).
 
    ```bash
    MAIN_WT="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
    WT_PATH="${MAIN_WT}-worktrees/<branch>"   # ~/Tplus/terminal-worktrees/<branch>
-   git -C "$MAIN_WT" worktree add -b <branch> "$WT_PATH" origin/development
+   git -C "$MAIN_WT" worktree add -b <branch> "$WT_PATH" origin/staging
    ```
 
    **Env — always ask.** A worktree inherits no untracked file, so it has no env file. Since
@@ -229,13 +229,13 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
    --prior <that file>` (plus `--plan plan.md` on `standard`). Fix what it flags (same arbiter
    rule for declines), re-run verify. Findings that survive this round go to the user — there is
    no round 3. Script failure: same fail-closed retry-or-stop as `_council-review`.
-9. **Resync.** `git fetch origin development`; if the base moved since preflight, merge it into
-   the branch (`origin/development`, never a scratch ref — hard rule 14), fix semantic conflicts,
+9. **Resync.** `git fetch origin staging`; if the base moved since preflight, merge it into
+   the branch (`origin/staging`, never a scratch ref — hard rule 14), fix semantic conflicts,
    run `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH"` again because a merge can
    move `bun.lock`, and re-run the full gate set (`typecheck`, `lint`, `format:check`, tests) on
    the merged tree (hard rule 7). Refresh `verify-<branch>.md`.
 10. **PR description — the PR creation workflow.** Invoke the `konoha:_pr-creation` module with
-    `{ workdir, base: 'development', repo, ticket, verifyFile, planFile? }` — `ticket` is
+    `{ workdir, base: 'staging', repo, ticket, verifyFile, planFile? }` — `ticket` is
     `{ kind: 'github', url }` or `{ kind: 'linear', url, identifier, file: ticket-<key>-<n>.md }`;
     `planFile` is `plan.md` on `standard`. The module records its start time, decides whether the
     PR is housekeeping, writes the issue link (hard rule 13 forms), runs the split check, reads
@@ -255,7 +255,7 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
     prompt, tell her the ship step pops her **YubiKey PIN dialog + touch once per commit to sign
     and again to push**, so she should have the key plugged in and be ready to approve each. Then
     dispatch `konoha:naruto` `action: commit` (the message of hard rule 14) + `action: open-pr`
-    (`--draft --base development`, with
+    (`--draft --base staging`, with
     `script` so it runs the create-time image check; the body file is the module's, footer
     included, verbatim); Naruto drives both through her PIN popup (hard rule 8). When the PR
     already exists, dispatch `action: edit-pr` with the live-body-based file instead of `open-pr`

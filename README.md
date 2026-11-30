@@ -14,7 +14,7 @@ skills summon.
 | **`/debrief <pr-url>`** | Resolve the reviews on **your** PR — the AI review bot + teammates + (optionally) a pasted Slack review, which goes on the PR verbatim. Conflicts and repeats across reviewers and rounds are explained before anything is fixed; a round has a cap and a stop rule; fixes delete first and are reviewed (Gaara + the Codex naming pass) before they ship. Each fixed thread gets `Fixed in <sha>`; an item you decide not to do gets a short comment with the reason, and a Linear ticket when it moves to another task | yes — the fixes get Gaara + naming before the push |
 | **`/exam <pr-url or stack-url>`** | Review a **colleague's** PR and post **one** comment in your name. A **stack** URL reviews each PR plus the whole stack and posts one review per open PR, with no footer | yes — council inspects, you approve what gets posted |
 | **`/seal <pr-url>`** | Run the PR creation workflow on an existing PR of **yours** — the live body is your text; adapt (no interview), re-section, fingerprint, edit through the image guard, re-run the check | — |
-| **`/merge <pr-url, branch or stack-url>`** | Bring the base (`development`, or the branch below in a stack) into **your** branch as a merge commit and fix the conflicts, so the PR merges clean again. Never merges the PR, never pushes to the base | — |
+| **`/merge <pr-url, branch or stack-url>`** | Bring the base (`staging`, or the branch below in a stack) into **your** branch as a merge commit and fix the conflicts, so the PR merges clean again. Never merges the PR, never pushes to the base | — |
 | **`/cleanup [pr-url, branch, stack-url or ticket]`** | Close the work after **your** PR is merged: remove the worktree and the local branch of each merged PR through a guard script, and move the Linear ticket to Done when all of its PRs are merged. Changes nothing on GitHub, needs no YubiKey | — |
 | **`/cleanup-worktrees [repo]`** | Sweep the whole repository: sort every worktree (with a branch or detached) and every local branch against GitHub, remove each one whose work is merged through the same guard script, and hand the rest back as one numbered list. Moves no ticket, changes nothing on GitHub | — |
 
@@ -97,7 +97,7 @@ See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the full design.
 14. **`/merge` brings the base into your branch, and nothing the other way.** One merge commit,
     from `origin/<base>`, with each manual resolution named in the commit body; conflicts are
     resolved from both sides of the history, and the merged tree passes the full gates before
-    the push. It never merges the PR, never pushes to `development`, never rebases, never
+    the push. It never merges the PR, never pushes to `staging`, never rebases, never
     force-pushes. A stack URL cascades from the bottom up.
 15. **`/cleanup` removes only what is merged, and only when nothing is lost.** After you merge a
     PR, it removes the worktree and the local branch through `scripts/worktree-cleanup.sh`. The

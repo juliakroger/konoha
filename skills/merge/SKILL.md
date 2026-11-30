@@ -1,6 +1,6 @@
 ---
 name: merge
-description: Bring the base branch into YOUR branch and fix the conflicts, so the PR can merge into development again. You pass a PR URL, a branch name, or a GitHub stack URL. Kakashi fetches the base (development, or the branch below in a stack), merges it into the branch as a merge commit, resolves each conflict from both sides of the history, repairs what the merged tree breaks, Sakura verifies, and after one confirmation Naruto concludes the merge commit and pushes the branch. It never merges the PR, never pushes to development, never rebases and never force-pushes. Use when the user says "merge development into <branch>", "update <PR> with development", "fix the conflicts on <PR>", "<PR> has conflicts", "sync the stack", or invokes /merge.
+description: Bring the base branch into YOUR branch and fix the conflicts, so the PR can merge into staging again. You pass a PR URL, a branch name, or a GitHub stack URL. Kakashi fetches the base (staging, or the branch below in a stack), merges it into the branch as a merge commit, resolves each conflict from both sides of the history, repairs what the merged tree breaks, Sakura verifies, and after one confirmation Naruto concludes the merge commit and pushes the branch. It never merges the PR, never pushes to staging, never rebases and never force-pushes. Use when the user says "merge staging into <branch>", "update <PR> with staging", "fix the conflicts on <PR>", "<PR> has conflicts", "sync the stack", or invokes /merge.
 ---
 
 # /merge — bring the base in, fix the conflicts 🍃
@@ -20,10 +20,10 @@ conflicts, and leave a branch that merges clean. The PR itself stays hers to mer
    `origin/<base>`. Never merge a scratch ref (`refs/konoha/…`): git writes the ref name into the
    message. The message is written by you, in her form:
    ```
-   Merge origin/development into fe-59
+   Merge origin/staging into fe-59
 
    Brings in the order form stack (#1411, #1413, #1414), which moves the simulation draft out of OrderForm:
-   - apps/terminal/src/components/order/OrderForm/index.tsx: take development's version
+   - apps/terminal/src/components/order/OrderForm/index.tsx: take staging's version
    - apps/terminal/src/hooks/useOrderFormSimulation.ts: read accountChangeCount and add it to the draft key
    ```
    Subject: `Merge origin/<base> into <branch>`. Body: one sentence on what the base brings in,
@@ -79,10 +79,10 @@ Technical English:
    - a **stack URL** (`github.com/<owner>/<repo>/stack/<n>`) or "stack <n>" → §Stack;
    - a **PR URL or number** →
      `gh pr view <url> --json number,url,state,isDraft,author,headRefName,baseRefName,mergeable,mergeStateStatus`.
-     The base is `baseRefName`: `development`, or the branch below when the PR is in a stack;
+     The base is `baseRefName`: `staging`, or the branch below when the PR is in a stack;
    - a **branch name** → `gh pr list --head <branch> --state open --json number,url,baseRefName`.
-     With no PR, the base is `development`.
-   A second argument names another base (`/merge fe-59 staging`) and wins over the PR's. Check
+     With no PR, the base is `staging`.
+   A second argument names another base (`/merge fe-59 main`) and wins over the PR's. Check
    the author (hard rule 8). A merged or closed PR is a stop.
 1. **Fetch, without her key.** A plain `git fetch` uses SSH and pops the YubiKey dialog for a
    read. Use the one-off HTTPS fetch; the `git@` remote stays as it is:

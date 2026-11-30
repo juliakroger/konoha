@@ -65,8 +65,8 @@ Write all prose — questions, notes, the report — in ASD-STE100 Simplified Te
    `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <path>` so specs can run (as `/exam` does).
    An existing worktree can hold a stale install. Do not ask which stack it targets.
 3. **Verify.** Dispatch `konoha:sakura` `action: verify` on the checkout and keep its report
-   (commands, results, counts) in the scratchpad as `verify-<branch>.md` — a PR into
-   `development` gets no CI, so this report is the Testing evidence the module cites.
+   (commands, results, counts) in the scratchpad as `verify-<branch>.md` —
+   this report is the Testing evidence the module cites.
 4. **Run the module.** Invoke `konoha:_pr-creation` with
    `{ workdir, base: baseRefName, repo, ticket, verifyFile, pr: { url, liveBodyFile, title } }`.
    `ticket` comes from the live body's `Closes` / `Part of` line or the branch name (module step

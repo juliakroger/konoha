@@ -165,7 +165,7 @@ passed to the closer; risk tier computed vs `.konoha/critical-paths`)** — decl
 Verification, Kakashi builds the description from what exists — her words verbatim, his own sections
 for scope drift, tests, comments and implementation, no interview — with notes, testing facts and
 the fingerprint footer) → **one confirm**
-(states both dials) → `naruto` opens the Draft PR (base `development`; an existing PR is updated
+(states both dials) → `naruto` opens the Draft PR (base `staging`; an existing PR is updated
 through `edit-pr` → `pr-body.sh`, images kept verbatim) → metrics line appended to
 `~/.konoha/metrics.jsonl`. AI credit: **No** (your own PR).
 
@@ -216,7 +216,7 @@ passing run dismisses the bot's "fingerprint missing" review. AI credit: **No** 
 
 ### `/merge <pr-url, branch or stack-url>` — bring the base into your branch
 For a branch of the user's own that fell behind its base or shows conflicts on GitHub. Kakashi
-fetches `origin/<base>` over HTTPS (`development`, or the branch below in a stack), previews the
+fetches `origin/<base>` over HTTPS (`staging`, or the branch below in a stack), previews the
 conflicts with `git merge-tree`, runs `git merge --no-ff --no-commit`, and resolves each conflict
 from both sides of the history. The skill names the cases that lose work in silence: a
 modify/delete that drops tests the base added, a file the base moved, `bun.lock`, generated files,
@@ -398,7 +398,8 @@ The themed skills evolve logic you already have; your current skills stay untouc
   reads the ticket, its comments, relations and images over the `linear-server` MCP in the main
   loop (fail closed when it is not connected) and hands Itachi a ticket file; the branch is the
   lowercased identifier; the PR body ends with `Closes <KEY>-<n> — <url>`. The worktree and the
-  Draft PR base move from `staging` to `development`.
+  Draft PR base move from `staging` to `development` (back to `staging` since 2026-11-30,
+  terminal#1583).
 - **Phase 3.10 (0.10.0)** — the org's workflows and Codex at full strength: `_pr-creation` runs the
   tplus-services PR creation workflow inside `/mission` (the human writes the description, Kakashi
   interviews and seals it with the fingerprint the auditor's test-requirements check reads) and in
