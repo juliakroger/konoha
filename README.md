@@ -12,7 +12,7 @@ skills summon.
 | **`/scroll`** | Draft a **Linear** issue in team FE from a description you give — the org's issue-creation workflow: interview (≥5 rounds), background research, Summary / Context / Scope / Verification, a fresh-context review, one approval | — |
 | **`/mission <issue>`** | Take a GitHub or Linear issue end-to-end to a **Draft PR** (links it with `Closes <owner>/<repo>#<n>` / `Closes <KEY>-<n>`); ends with the **PR creation workflow** — Kakashi adapts the description from what exists (your words verbatim, no interview) and seals it with the fingerprint | yes — council reviews the diff and fixes before shipping |
 | **`/debrief <pr-url>`** | Resolve the reviews on **your** PR — the AI review bot + teammates + (optionally) a pasted Slack review, which goes on the PR verbatim. Conflicts and repeats across reviewers and rounds are explained before anything is fixed; a round has a cap and a stop rule; fixes delete first and are reviewed (Gaara + the Codex naming pass) before they ship. Each fixed thread gets `Fixed in <sha>`; an item you decide not to do gets a short comment with the reason, and a Linear ticket when it moves to another task | yes — the fixes get Gaara + naming before the push |
-| **`/exam <pr-url or stack-url>`** | Review a **colleague's** PR and post **one** comment in your name. A **stack** URL reviews each PR plus the whole stack and posts one review per open PR, with no footer | yes — council inspects, you approve what gets posted |
+| **`/exam <pr-url or stack-url>`** | Review a **colleague's** PR and post **one** comment in your name: `## Blockers` (`None.` when empty), `## Other Findings`, `## Out of scope`. A **stack** URL reviews each PR plus the whole stack and posts one review per open PR | yes — council inspects, you approve what gets posted |
 | **`/seal <pr-url>`** | Run the PR creation workflow on an existing PR of **yours** — the live body is your text; adapt (no interview), re-section, fingerprint, edit through the image guard, re-run the check | — |
 | **`/merge <pr-url, branch or stack-url>`** | Bring the base (`staging`, or the branch below in a stack) into **your** branch as a merge commit and fix the conflicts, so the PR merges clean again. Never merges the PR, never pushes to the base | — |
 | **`/cleanup [pr-url, branch, stack-url or ticket]`** | Close the work after **your** PR is merged: remove the worktree and the local branch of each merged PR through a guard script, and move the Linear ticket to Done when all of its PRs are merged. Changes nothing on GitHub, needs no YubiKey | — |
@@ -41,9 +41,9 @@ See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the full design.
 
 1. **The council-review module is shared** between `/mission` (fixes findings before shipping) and
    `/exam` (consolidates findings into one comment). Built once, two output adapters.
-2. **AI attribution flips by ownership.** Your own commits/PRs (`/mission`, `/debrief`) carry **no** AI
-   attribution. A review comment on a **colleague's** PR (`/exam`) **does** — an explicit footer —
-   because there, transparency is the courteous thing. Stack reviews have none: you chose that.
+2. **No AI attribution.** Your own commits/PRs (`/mission`, `/debrief`) carry **no** AI attribution,
+   and neither does a review on a **colleague's** PR (`/exam`): you removed its footer on
+   2026-12-10 (stack reviews had none since 2026-11-10).
 3. **Claude NEVER merges a PR.** Across every skill and agent: no `gh pr merge`, under any phrasing —
    "push it" means `git push` only. The Hokage always merges manually, herself.
 4. **The squad talks ASD-STE100.** Every dossier, plan, finding, PR body, review, and issue is

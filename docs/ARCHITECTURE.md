@@ -194,17 +194,19 @@ through `edit-pr` (images kept verbatim). AI credit: **No** (your own PR).
 
 ### `/exam <pr-url or stack-url>` — review a colleague's PR or stack
 Runs **`_council-review` (comment adapter)** on the PR, Kakashi consolidates the findings into **one**
-comment, `naruto` posts it in your name with an attributed footer. Plain comment — not a formal
-Approve / Request-changes. AI credit: **Yes** — `🍃 Review generated with Julia's Claude Code.`
+comment, `naruto` posts it in your name. Plain comment — not a formal Approve / Request-changes.
+Sections: `## Blockers` (always; `None.` when empty), `## Other Findings`, `## Out of scope`
+(pre-existing and systemic items, which went to a Slack block before 2026-12-10). No CI, lint or
+typecheck mentions. AI credit: **No** — the user removed the footer (2026-12-10).
 
 A stack URL (`github.com/<owner>/<repo>/stack/<n>`) reviews every open PR of the chain. Kakashi reads
 it over `gh api repos/<owner>/<repo>/stacks/<n>`, gives each open PR its own worktree, base and
 council, one at a time from the bottom, and runs Gaara once on the whole diff. Each finding goes to
-the lowest PR that introduces it. The result is one review per open PR, posted after one gate, plus
-one Slack block for the whole stack. AI credit: **No** — the user chose no footer (2026-11-10).
+the lowest PR that introduces it. The result is one review per open PR, posted after one gate. AI credit: **No** — the user chose
+no footer (2026-11-10).
 
-Every review body, single-PR or stack, uses the same Markdown: `###` section headings, a bold lead
-phrase per finding, identifiers and `file:line` in backticks, and code in fenced blocks.
+Every review body, single-PR or stack, uses the same Markdown: `##` section headings, a bold numbered
+lead phrase per finding, identifiers and `file:line` in backticks, and code in fenced blocks.
 
 ### `/seal <pr-url>` — seal an existing PR with the workflow fingerprint
 For a PR of the user's own that predates the workflow, or was opened outside `/mission`: the live
@@ -461,4 +463,9 @@ The themed skills evolve logic you already have; your current skills stay untouc
   `env.<profile>`, because the service URLs now live in the file and not in `APP_ENV`. A branch
   from before #1546 keeps `apps/<app>/.env`, taken from the main checkout's root `env.local` when
   the old file is gone. `worktree-cleanup.sh` treats the root env files as copies.
+- **Phase 3.20 (0.20.0)** — the `/exam` review shape of 2026-12-10 (tplus-ts#42): `## Blockers`
+  always (`None.` when empty), `## Other Findings`, `## Out of scope`. Pre-existing and systemic
+  findings go in Out of scope on the PR instead of a Slack block; block B only carries reversals
+  of an earlier round. Findings are numbered. No footer, and no CI, lint, typecheck or format
+  mentions.
 - **Phase 4 (optional)** — profiles.json, local resume.
