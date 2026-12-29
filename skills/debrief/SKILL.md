@@ -243,8 +243,8 @@ answers — in ASD-STE100 Simplified Technical English:
 7. **Fix.** Snapshot the head before the first edit: `PRE=$(git rev-parse HEAD)`. Read
    `${CLAUDE_PLUGIN_ROOT}/docs/ruled-out.md`, then implement the fix items yourself, deleting
    first (hard rule 14). In a worktree, run
-   `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <worktree>`, because an older worktree can
-   hold a stale install. Then dispatch `konoha:sakura` `action: verify`.
+   `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <worktree> --build`, because an older worktree
+   can hold a stale install or a stale SDK copy. Then dispatch `konoha:sakura` `action: verify`.
 8. **Review the fixes (hard rule 16).** Write the round's items and what each fix did to
    `round.md`. Then, in the worktree:
    - `"${CLAUDE_PLUGIN_ROOT}/scripts/move-check.sh" --workdir <wt> --base "$PRE"` — a moved file

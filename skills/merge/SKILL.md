@@ -108,8 +108,9 @@ Technical English:
 4. **Merge and resolve.** `git merge --no-ff --no-commit origin/<base>`. Resolve each path of
    `git diff --name-only --diff-filter=U` per §Conflicts, and stage it by path (`git add <path>`,
    `git rm <path>`). Keep a note for each file: what you did. That note is the body line.
-5. **Repair and verify.** Run `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <worktree>`,
-   because a merge can move `bun.lock`. Then:
+5. **Repair and verify.** Run
+   `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <worktree> --build`, because a merge can move
+   `bun.lock` and the `tplus-ts` pin (the script reads the staged pin). Then:
    - no markers and no unmerged path: `git diff --check`, `git ls-files -u` (both empty);
    - **removed names:** for each identifier, export or file the base removed or renamed
      (`git diff "$MB" origin/<base> --diff-filter=DR --name-status`, plus the removed exports of

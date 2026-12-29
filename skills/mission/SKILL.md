@@ -152,15 +152,21 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
 
    ```bash
    # <answer> = staging | preprod
-   "${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH" --app-env <answer>
+   "${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH" --app-env <answer> --build
+   "${CLAUDE_PLUGIN_ROOT}/scripts/terminal-dev.sh" "$WT_PATH" --check
    ```
 
    The script copies the main checkout's root `env.*` files and makes the worktree's `env.local` a
    copy of `env.<answer>`, so `bun run dev` hits the stack she picked: URLs and `APP_ENV` together.
    On a branch from before terminal#1546 it writes `apps/terminal/.env` with her `APP_ENV` instead.
-   It also copies the TradingView submodule to `apps/terminal/tradingview` and installs
-   `node_modules`. Exit 2 means the main checkout has no `env.<answer>` (or, on an older branch, no
-   env file at all): stop and ask the user. Do not run the mission on a worktree with no env file.
+   It fills in a missing service URL, points the browser sockets at the local proxy (the gateways
+   refuse localhost), writes both submodules at the commits the branch pins, installs
+   `node_modules` and builds the workspace packages. Exit 2 means the main checkout has no
+   `env.<answer>` (or, on an older branch, no env file at all), exit 5 a submodule that is not at
+   its pin, exit 6 a failed package build: stop and tell the user. Do not run the mission on a
+   worktree with no env file. `--check` starts the socket proxy and proves that the gateway and the
+   catalog answer. When it fails, tell her now, not at the ship step. Staging has no catalog host,
+   so the market list does not load there: say so when she picks `staging`.
    Read every `warning:` line and report it to her. Skip the question and `--app-env` only when the
    target repo has no `apps/terminal/`.
 1. **Capture.**
@@ -231,8 +237,8 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
    no round 3. Script failure: same fail-closed retry-or-stop as `_council-review`.
 9. **Resync.** `git fetch origin staging`; if the base moved since preflight, merge it into
    the branch (`origin/staging`, never a scratch ref — hard rule 14), fix semantic conflicts,
-   run `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH"` again because a merge can
-   move `bun.lock`, and re-run the full gate set (`typecheck`, `lint`, `format:check`, tests) on
+   run `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" "$WT_PATH" --build` again because a merge
+   can move `bun.lock` and the `tplus-ts` pin, and re-run the full gate set (`typecheck`, `lint`, `format:check`, tests) on
    the merged tree (hard rule 7). Refresh `verify-<branch>.md`.
 10. **PR description — the PR creation workflow.** Invoke the `konoha:_pr-creation` module with
     `{ workdir, base: 'staging', repo, ticket, verifyFile, planFile? }` — `ticket` is
@@ -246,7 +252,13 @@ Write all prose — chat updates, reports, drafts — in ASD-STE100 Simplified T
     marker as the last line. The body carries no image reference (hard rule 12). Resolve
     `"${CLAUDE_PLUGIN_ROOT}/scripts/pr-body.sh"` to an absolute path now — Naruto gets it as
     `script`.
-11. **Confirm (incl. YubiKey), then ship.** Show the user the title + the full body + a one-line
+11. **Confirm (incl. YubiKey), then ship.** She tests in the browser before she approves. Start the
+    app in the background with `"${CLAUDE_PLUGIN_ROOT}/scripts/terminal-dev.sh" "$WT_PATH"`, wait for
+    `Ready`, open the page once yourself, and give her the `url:` it prints plus a short checklist
+    for this change. Say that the port is its own origin (sign-in and layout are not shared with
+    another port) and that an order on preprod is a real preprod order. Ask the ship question after
+    she reports back. Exit 3 means a server already runs from this worktree: give her that one, or
+    ask her to stop it when `env.local` changed. Then show the user the title + the full body + a one-line
     diffstat + the dials (`difficulty`, council `tier`), the module's `proposals` as a numbered
     list (tests to remove, comments to trim, scope drift with no reason), and one line: "The body
     is adapted from what exists, not interviewed." Get a single OK (`AskUserQuestion`: ship / edit

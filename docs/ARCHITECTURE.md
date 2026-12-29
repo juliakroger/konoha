@@ -468,4 +468,12 @@ The themed skills evolve logic you already have; your current skills stay untouc
   findings go in Out of scope on the PR instead of a Slack block; block B only carries reversals
   of an earlier round. Findings are numbered. No footer, and no CI, lint, typecheck or format
   mentions.
+- **Phase 3.21 (0.21.0)** — a new worktree is testable at once. `gateway-ws-proxy.cjs` opens the
+  browser sockets with the Origin the hosted gateways accept (they answer 403 to localhost), for
+  preprod and staging, and only for a page on localhost. It reads the addresses from the terminal's
+  gitignored env files, because this repo is public. `terminal-dev.sh` checks `env.local`, the
+  proxy, the gateway and the catalog, clears a stale `.next`, builds the packages and starts the app.
+  `worktree-setup.sh` fills in missing service URLs, writes each submodule at the commit the branch
+  pins (before: the main checkout's commit, with a warning), and `--build` builds the packages.
+  `/mission` runs the check at preflight and starts the app before the ship question.
 - **Phase 4 (optional)** — profiles.json, local resume.

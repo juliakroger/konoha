@@ -2,42 +2,50 @@
 # worktree-setup.sh — make a worktree of the terminal repo runnable. Safe to run again.
 #
 # A worktree inherits no untracked file, and its submodules stay empty. The script:
-#   - copies the env files from the main checkout. An env file that the worktree already has stays
-#     as it is. Two layouts:
+#   - copies the env files from the main checkout, and never over one that the worktree already has.
+#     Two layouts:
 #       root (a tracked env.example, terminal#1546 on): scripts/with-env.mjs loads one root file,
 #         env.local for `bun run dev`. Service URLs live in that file, so APP_ENV alone does not
 #         pick a backend. The script copies env.local, env.dev, env.staging, env.preprod, env.prod.
+#         Then it completes env.local: a service URL that is missing comes from the main checkout's
+#         env.<profile> of its APP_ENV, and WS_GATEWAY_ENDPOINT goes through the local socket proxy,
+#         because the hosted gateways refuse a socket from localhost (docs/local-preprod-dev.md).
 #       per-app (an older branch): a tracked apps/<app>/.env.example marks the folder whose .env
 #         `next dev` reads. When the main checkout has no apps/<app>/.env any more, the script
 #         copies the main checkout's root env.local there instead.
-#   - copies each submodule from the main checkout, minus .git, so git sees nothing to commit.
-#     `git submodule update` uses SSH, which pops the YubiKey dialog.
+#   - writes each submodule at the commit that the worktree pins, with no .git, so git sees nothing
+#     to commit. The commit comes from the main checkout's submodule, which gets it over HTTPS when
+#     it lacks it: `git submodule update` uses SSH, which pops the YubiKey dialog.
 #   - installs node_modules in the worktree. A symlink to the main checkout resolves @tplus/* to
 #     the main checkout's packages/. The install runs no lifecycle script, because /exam reads a
 #     colleague's PR, and uses a scratch HOME, because Bun sends the tokens in ~/.npmrc.
 #
 # Usage:
-#   worktree-setup.sh <worktree> [--app-env <development|staging|preprod|production>]
+#   worktree-setup.sh <worktree> [--app-env <development|staging|preprod|production>] [--build]
 #       root layout: the worktree's env.local becomes a copy of the main checkout's env.<profile>
 #         (staging -> env.staging, preprod -> env.preprod, production -> env.prod), APP_ENV set.
 #       per-app layout: writes APP_ENV to apps/terminal/.env.
 #       Without it the copied files stay as they are.
+#       --build also builds the workspace packages. Typecheck and the UI specs need their dist/.
+#         It runs the branch's own build scripts, so /exam does not pass it.
 #
 # Exit codes: 0 ok; 1 usage; 2 no env file to take the profile from, or the write failed;
-#   3 the install failed; 4 the setup changed `git status`, so it can reach a commit or a review.
+#   3 the install failed; 4 the setup changed `git status`, so it can reach a commit or a review;
+#   5 a submodule is not at its pin; 6 the package build failed.
 set -euo pipefail
 
 LEGACY_APP_ENV_FILE="apps/terminal/.env"
 ROOT_ENV_FILES="env.local env.dev env.staging env.preprod env.prod"
 
-usage() { sed -n '2,27p' "$0" >&2; exit 1; }
+usage() { sed -n '2,34p' "$0" >&2; exit 1; }
 die() { code="$1"; shift; echo "worktree-setup: $*" >&2; exit "$code"; }
 warn() { echo "worktree-setup: warning: $*" >&2; }
 
-TARGET=""; APP_ENV_VALUE=""
+TARGET=""; APP_ENV_VALUE=""; BUILD=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --app-env) [ $# -ge 2 ] || usage; APP_ENV_VALUE="$2"; shift 2 ;;
+    --build) BUILD=1; shift ;;
     -*) echo "unknown arg: $1" >&2; usage ;;
     *) [ -z "$TARGET" ] || usage; TARGET="$1"; shift ;;
   esac
@@ -120,21 +128,94 @@ if [ -n "$APP_ENV_VALUE" ]; then
   echo "env: APP_ENV=$APP_ENV_VALUE in $APP_ENV_FILE"
 fi
 
-if [ -f "$WT/.gitmodules" ]; then
-  git -C "$WT" config -f .gitmodules --get-regexp '\.path$' | while read -r _ sub; do
-    if [ -e "$WT/$sub/.git" ]; then
-      echo "submodule: $sub already initialized"
-    elif [ -z "$(ls -A "$MAIN/$sub" 2>/dev/null)" ]; then
-      warn "$sub is empty in the main checkout. Specs that need it will fail."
+# A copy can predate a key, and the app then fails with no clear error ("Loading…", no markets).
+# Only branches with the api-gateway read these keys.
+if [ "$ROOT_LAYOUT" -eq 1 ] && [ -f "$WT/env.local" ] && grep -q '^WS_GATEWAY_ENDPOINT=' "$WT/env.example"; then
+  env_file="$WT/env.local"
+  env_value() { sed -n "s/^$1=//p" "$2" | tail -1; }
+  profile="$(env_value APP_ENV "$env_file")"
+  case "$profile" in
+    production) source_file="$MAIN/env.prod" ;;
+    *) source_file="$MAIN/env.${profile:-staging}" ;;
+  esac
+  for key in GATEWAY_ENDPOINT WS_GATEWAY_ENDPOINT CATALOG_ENDPOINT WS_CATALOG_ENDPOINT; do
+    [ -z "$(env_value "$key" "$env_file")" ] || continue
+    value=""
+    [ ! -f "$source_file" ] || value="$(env_value "$key" "$source_file")"
+    if [ -n "$value" ]; then
+      printf '\n%s=%s\n' "$key" "$value" >> "$env_file"
+      echo "env: $key added to env.local from $(basename "$source_file")"
     else
-      rsync -a --exclude .git "$MAIN/$sub/" "$WT/$sub/"
-      echo "submodule: $sub copied"
-      pinned="$(git -C "$WT" rev-parse -q --verify "HEAD:$sub" || true)"
-      copied="$(git -C "$MAIN/$sub" rev-parse HEAD)"
-      [ "$pinned" = "$copied" ] || warn "$sub is pinned at ${pinned:-nothing}, but the copy is $copied."
+      warn "env.local has no $key, and neither does the main checkout's $(basename "$source_file")."
     fi
   done
+  # The address picks the gateway, not APP_ENV: the two can differ. Production has no proxy.
+  ws_url="$(env_value WS_GATEWAY_ENDPOINT "$env_file" | sed 's#/*$##')"
+  gateway=""
+  [ "$ws_url" != "ws://localhost:8080" ] || gateway="${profile:-staging}"
+  for name in preprod staging; do
+    [ -n "$ws_url" ] && [ -f "$MAIN/env.$name" ] || continue
+    [ "$ws_url" != "$(env_value WS_GATEWAY_ENDPOINT "$MAIN/env.$name" | sed 's#/*$##')" ] || gateway="$name"
+  done
+  [ -z "$gateway" ] \
+    || sed -i '' "s#^WS_GATEWAY_ENDPOINT=.*#WS_GATEWAY_ENDPOINT=ws://localhost:8080/$gateway#" "$env_file"
+  echo "env: sockets use $(env_value WS_GATEWAY_ENDPOINT "$env_file")"
 fi
+
+# matches_pin <objects> <folder> <sha>: the folder has the files of the commit, unchanged. Build
+# output does not count.
+matches_pin() {
+  local objects="$1" folder="$2" sha="$3" index result=1
+  index="$(mktemp -u)"
+  if GIT_INDEX_FILE="$index" git --git-dir="$objects" read-tree "$sha" 2>/dev/null; then
+    pin_git() { GIT_INDEX_FILE="$index" git --git-dir="$objects" --work-tree="$folder" -c core.bare=false -C "$folder" "$@"; }
+    pin_git update-index -q --refresh >/dev/null 2>&1 || true
+    if [ -z "$(pin_git diff-files --name-only)" ] \
+      && [ -z "$(pin_git ls-files --others --exclude-standard -x .turbo -x dist -x node_modules)" ]; then
+      result=0
+    fi
+  fi
+  rm -f "$index"
+  return "$result"
+}
+
+# The staged gitlink, not HEAD's: during a merge the index already has the incoming pin.
+while read -r pinned sub; do
+  [ -n "$sub" ] || continue
+  if [ -e "$WT/$sub/.git" ]; then
+    copied="$(git -C "$WT/$sub" rev-parse HEAD)"
+    [ "$pinned" = "$copied" ] || warn "$sub is an initialized submodule at $copied, but the pin is $pinned."
+    continue
+  fi
+  # .git must be there: without it git answers for the terminal repo around the empty folder.
+  [ -e "$MAIN/$sub/.git" ] || die 5 "$sub is not initialized in the main checkout, so there is no source for $pinned"
+  objects="$(git -C "$MAIN/$sub" rev-parse --absolute-git-dir)"
+  if ! git -C "$MAIN/$sub" cat-file -e "$pinned^{commit}" 2>/dev/null; then
+    # HTTPS with the gh login: SSH pops the YubiKey dialog. The URL is the main checkout's, because
+    # .gitmodules can come from a colleague's PR. The main checkout stays on its commit.
+    url="$(git -C "$MAIN/$sub" remote get-url origin | sed -E 's#^(ssh://)?git@github\.com[:/]#https://github.com/#')"
+    GIT_TERMINAL_PROMPT=0 git -C "$MAIN/$sub" -c credential.helper= \
+      -c 'credential.helper=!gh auth git-credential' fetch --quiet --no-tags "$url" "$pinned" \
+      || die 5 "cannot fetch $sub at $pinned from $url"
+    echo "submodule: $sub $pinned fetched"
+  fi
+  if [ -n "$(ls -A "$WT/$sub" 2>/dev/null)" ]; then
+    if matches_pin "$objects" "$WT/$sub" "$pinned"; then
+      echo "submodule: $sub is at its pin ${pinned:0:9}"
+      continue
+    fi
+    # The old copy can hold hand edits that git never saw, so it moves away instead of going.
+    aside="$HOME/.konoha/replaced-submodules/$(basename "$WT")-$(basename "$sub")-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$(dirname "$aside")"
+    mv "$WT/$sub" "$aside"
+    find "$aside" -name node_modules -prune -exec rm -rf {} +
+    echo "submodule: $sub was not at its pin; the old copy is in $aside"
+  fi
+  mkdir -p "$WT/$sub"
+  git -C "$MAIN/$sub" archive "$pinned" | tar -x -C "$WT/$sub"
+  matches_pin "$objects" "$WT/$sub" "$pinned" || die 5 "$sub does not match $pinned after the copy"
+  echo "submodule: $sub copied at its pin ${pinned:0:9}"
+done < <(git -C "$WT" ls-files -s | awk '$1 == "160000" { sha = $2; sub(/^[^\t]*\t/, ""); print sha " " $0 }')
 
 if [ -f "$WT/bun.lock" ]; then
   REAL_HOME="$HOME"
@@ -151,6 +232,16 @@ else
   warn "$WT has no bun.lock, so nothing was installed."
 fi
 
+if [ "$BUILD" -eq 1 ]; then
+  (
+    cd "$WT" || exit 1
+    [ ! -f .nvmrc ] || PATH="$HOME/.nvm/versions/node/$(cat .nvmrc)/bin:$PATH"
+    export PATH="$HOME/.bun/bin:$PATH"
+    node_modules/.bin/turbo run build --filter='@tplus/terminal^...' --output-logs=errors-only --ui=stream
+  ) || die 6 "the package build failed in $WT"
+  echo "packages: built"
+fi
+
 [ "$(git -C "$WT" status --porcelain)" = "$STATUS_BEFORE" ] \
   || die 4 "the setup changed git status in $WT. Do not commit it. Run: git -C $WT status"
 
@@ -165,3 +256,4 @@ if [ -f "$WT/.nvmrc" ]; then
 fi
 
 echo "ready: $WT"
+echo "start: $(cd "$(dirname "$0")" && pwd)/terminal-dev.sh $WT"

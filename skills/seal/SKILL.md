@@ -62,7 +62,7 @@ Write all prose — questions, notes, the report — in ASD-STE100 Simplified Te
 2. **Prepare a checkout.** Use the branch's existing worktree when there is one
    (`git worktree list`); else `git fetch origin <headRefName>` and
    `git worktree add <path> origin/<headRefName>`. In both cases run
-   `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <path>` so specs can run (as `/exam` does).
+   `"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-setup.sh" <path> --build` so typecheck and specs can run.
    An existing worktree can hold a stale install. Do not ask which stack it targets.
 3. **Verify.** Dispatch `konoha:sakura` `action: verify` on the checkout and keep its report
    (commands, results, counts) in the scratchpad as `verify-<branch>.md` —

@@ -36,6 +36,8 @@ to Claude — **Claude plans and executes**; Codex closes the review and rules o
 | **Gaara** | Arbiter & Counselor | Kazekage of Suna — a different village = a different model | Codex CLI (newest GPT) — review closer only | Codex CLI (newest `gpt-*-sol`, your config's reasoning effort, every run logged) — **the decision maker**: authored `plan.md`, ruled on contested findings, closed reviews | Codex CLI (same model and effort, every run logged) — closes reviews and **rules on declined findings**; no longer plans |
 
 See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the full design.
+To test a terminal worktree in the browser, run `scripts/terminal-dev.sh <worktree>`
+([`docs/local-preprod-dev.md`](./docs/local-preprod-dev.md)).
 
 ## Fifteen rules baked in
 
